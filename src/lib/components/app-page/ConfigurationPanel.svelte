@@ -1,6 +1,8 @@
 <script lang="ts">
 	import SchemaForm from '../schema-form/SchemaForm.svelte';
-	import { Button } from '$lib/components/ui/button';
+	import { Button, buttonVariants } from '$lib/components/ui/button';
+	import { Popover, PopoverContent, PopoverTrigger } from '$lib/components/ui/popover';
+	import { cn } from '$lib/utils.js';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { describeLoadError } from '$lib/services/compiler';
 	import { descriptorSourceInfo } from '$lib/utils/descriptorSource';
@@ -11,6 +13,8 @@
 		Settings,
 		FileJson,
 		Share2,
+		Rocket,
+		ChevronDown,
 		Check
 	} from '@lucide/svelte';
 
@@ -25,6 +29,9 @@
 		isMobile?: boolean;
 		onRetry: () => void;
 		onShare?: () => void;
+		/** Generate a runnable notebook for this config and open Neurodesk Play.
+		 *  `region` (us/eu/au) forces a hub; omit it to auto-detect the nearest. */
+		onOpenNeurodesk?: (region?: 'us' | 'eu' | 'au') => void;
 	}
 
 	let {
@@ -36,7 +43,8 @@
 		sourceFormat = null,
 		isMobile = false,
 		onRetry,
-		onShare
+		onShare,
+		onOpenNeurodesk
 	}: Props = $props();
 
 	const hasConfig = $derived(Object.keys(descriptorConfig).length > 0);
@@ -45,6 +53,17 @@
 	// Where this wrapper came from: labels the provenance chip + its source link.
 	const source = $derived(descriptorSourceInfo(sourceFormat));
 	let showCopied = $state(false);
+
+	// Region menu for the "Run on Neurodesk" split button. The main button launches
+	// with auto-detect (region undefined); these let the user force a hub.
+	let regionMenuOpen = $state(false);
+	// The hint is the login each hub requires (more useful than the hostname).
+	const regionOptions: { region?: 'us' | 'eu' | 'au'; label: string }[] = [
+		{ region: undefined, label: 'Auto (nearest)' },
+		{ region: 'us', label: 'US · GitHub login' },
+		{ region: 'eu', label: 'Europe · GitHub login' },
+		{ region: 'au', label: 'Australia · AAF login' }
+	];
 
 	async function handleShare() {
 		if (onShare) {
@@ -65,6 +84,46 @@
 				<p class="text-sm text-muted-foreground">Set parameters to generate command</p>
 			</div>
 			<div class="flex gap-2">
+				{#if onOpenNeurodesk && hasConfig}
+					<div class="flex">
+						<Button
+							variant="outline"
+							size="sm"
+							onclick={() => onOpenNeurodesk?.()}
+							class="h-8 cursor-pointer rounded-r-none border-r-0"
+							title="Build a notebook for this config and open it on the nearest Neurodesk Play"
+						>
+							<Rocket class="mr-1 h-3 w-3 text-muted-foreground" />
+							<span class="hidden xl:inline">Run on Neurodesk</span>
+						</Button>
+						<Popover bind:open={regionMenuOpen}>
+							<PopoverTrigger
+								class={cn(
+									buttonVariants({ variant: 'outline', size: 'sm' }),
+									'h-8 cursor-pointer rounded-l-none px-1.5 text-muted-foreground'
+								)}
+								title="Choose a Neurodesk Play region"
+								aria-label="Choose a Neurodesk Play region"
+							>
+								<ChevronDown class="h-3.5 w-3.5" />
+							</PopoverTrigger>
+							<PopoverContent align="end" class="w-48 p-1">
+								{#each regionOptions as opt (opt.label)}
+									<button
+										type="button"
+										class="flex w-full cursor-pointer items-center rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent hover:text-accent-foreground"
+										onclick={() => {
+											regionMenuOpen = false;
+											onOpenNeurodesk?.(opt.region);
+										}}
+									>
+										{opt.label}
+									</button>
+								{/each}
+							</PopoverContent>
+						</Popover>
+					</div>
+				{/if}
 				{#if onShare && hasConfig}
 					<Button
 						variant="default"
