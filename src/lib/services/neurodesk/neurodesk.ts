@@ -109,6 +109,8 @@ function codeCell(source: string): NotebookCell {
 export interface NeurodeskNotebookInput {
 	/** niwrap package, e.g. `"fsl"`. */
 	packageName: string;
+	/** niwrap package version. */
+	packageVersion: string;
 	/** Tool/app name, e.g. `"bet"`. */
 	appName: string;
 	/** The descriptor config (self-identifying via `@type`) as shown in the JSON tab. */
@@ -127,7 +129,7 @@ export interface NeurodeskNotebookInput {
  * in the caller.
  */
 export function buildNeurodeskNotebook(input: NeurodeskNotebookInput): string {
-	const { packageName, appName, config, pythonCode, neurodeskId } = input;
+	const { packageName, packageVersion, appName, config, pythonCode, neurodeskId } = input;
 	// Prefer niwrap's own Neurodesk module id; fall back to the best-effort map.
 	const moduleName = neurodeskId || packageToNeurodeskModule(packageName);
 	const hubUrl = `https://niwrap.dev/?${new URLSearchParams({ package: packageName, app: appName })}`;
@@ -153,22 +155,22 @@ export function buildNeurodeskNotebook(input: NeurodeskNotebookInput): string {
 
 	const cells: NotebookCell[] = [
 		markdownCell(
-			`# ${appName} on Neurodesk\n` +
+			`# ${packageName} ${appName} on Neurodesk\n` +
 				'\n' +
 				'This notebook runs your [niwrap.dev](https://niwrap.dev) configuration for ' +
-				`\`${appName}\` on [Neurodesk Play](${NEURODESK_PLAY_URL}). Run the cells top to bottom.\n` +
+				`${packageName} \`${appName}\` on [Neurodesk Play](${NEURODESK_PLAY_URL}). Run the cells top to bottom.\n` +
 				'\n' +
 				`[View ${packageName} ${appName} on the Hub](${hubUrl})`
 		),
-		markdownCell('Install niwrap.'),
+		markdownCell('Install NiWrap.'),
 		codeCell('%pip install --quiet niwrap'),
 		markdownCell(
-			`Load ${moduleName}. Neurodesk provides it as a versioned module, so you can run ` +
+			`Load ${packageName}. Neurodesk provides it as a versioned module, so you can run ` +
 				`\`await module.avail("${moduleName}")\` to see which versions are available.`
 		),
 		codeCell(
 			'import module\n' +
-				`await module.load("${moduleName}")  # or pin a version, e.g. "${moduleName}/6.0.4"`
+				`await module.load("${moduleName}")  # or pin a version, e.g. "${moduleName}/${packageVersion}"`
 		),
 		markdownCell(
 			'Run the tool. To try different data, point it at your own file or an ' +

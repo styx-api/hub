@@ -50,6 +50,7 @@ describe('buildNeurodeskNotebook', () => {
 	it('produces a valid nbformat v4 notebook with a config-less Hub link', () => {
 		const nbJson = buildNeurodeskNotebook({
 			packageName: 'fsl',
+			packageVersion: '6.0.4',
 			appName: 'bet',
 			config: betConfig
 		});
@@ -68,6 +69,7 @@ describe('buildNeurodeskNotebook', () => {
 			loadCellSource(
 				buildNeurodeskNotebook({
 					packageName: 'fsl',
+					packageVersion: '6.0.4',
 					appName: 'bet',
 					config: {},
 					neurodeskId: 'fsl'
@@ -77,7 +79,12 @@ describe('buildNeurodeskNotebook', () => {
 		// Missing neurodeskId → packageToNeurodeskModule fallback.
 		expect(
 			loadCellSource(
-				buildNeurodeskNotebook({ packageName: 'workbench', appName: 'wb_command', config: {} })
+				buildNeurodeskNotebook({
+					packageName: 'workbench',
+					packageVersion: '6.0.4',
+					appName: 'wb_command',
+					config: {}
+				})
 			)
 		).toContain('await module.load("connectomeworkbench")');
 	});
@@ -85,6 +92,7 @@ describe('buildNeurodeskNotebook', () => {
 	it('uses the compiled Python invocation as the run cell when provided', () => {
 		const nbJson = buildNeurodeskNotebook({
 			packageName: 'fsl',
+			packageVersion: '6.0.4',
 			appName: 'bet',
 			config: betConfig,
 			pythonCode: betInvocation
@@ -97,6 +105,7 @@ describe('buildNeurodeskNotebook', () => {
 	it('falls back to niwrap.execute(config) when no invocation is available', () => {
 		const nbJson = buildNeurodeskNotebook({
 			packageName: 'fsl',
+			packageVersion: '6.0.4',
 			appName: 'bet',
 			config: betConfig,
 			pythonCode: null
@@ -113,7 +122,12 @@ describe('buildNeurodeskNotebook', () => {
 		// A value containing ''' would close an r'''...''' literal; the r"""..."""
 		// delimiter is safe because JSON.stringify never emits three consecutive ".
 		const tricky = { '@type': 'fsl/bet', note: "it's got ''' and C:\\a\\b and \"quotes\"" };
-		const nbJson = buildNeurodeskNotebook({ packageName: 'fsl', appName: 'bet', config: tricky });
+		const nbJson = buildNeurodeskNotebook({
+			packageName: 'fsl',
+			packageVersion: '6.0.4',
+			appName: 'bet',
+			config: tricky
+		});
 		expect(nbJson).not.toContain("r'''"); // never uses the fragile delimiter
 		const runCell = codeCells(nbJson).at(-1)!;
 		const match = runCell.source.match(/json\.loads\(r"""\n([\s\S]*?)\n"""\)/);
