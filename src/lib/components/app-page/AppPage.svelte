@@ -21,6 +21,16 @@
 	import { Button } from '$lib/components/ui/button';
 	import { compressString } from '$lib/utils/compression';
 	import { copyToClipboard } from '$lib/utils/clipboard';
+	import { downloadText } from '$lib/utils/download';
+	import {
+		NEURODESK_LAUNCHER_URL,
+		NEURODESK_REGION_HUBS,
+		buildNeurodeskNotebook,
+		buildNeurodeskLaunchUrl,
+		guessNeurodeskRegion,
+		neurodeskNotebookFilename,
+		type NeurodeskRegion
+	} from '$lib/services/neurodesk';
 	import { toast } from 'svelte-sonner';
 
 	interface Props {
@@ -377,6 +387,57 @@
 			toast.error('Failed to copy link to clipboard');
 		}
 	}
+
+	// Cap for the one-click launch URL — the whole notebook rides in it (gzip+base64).
+	// Cloudflare accepts ~16 KB; browsers vary, so stay conservative and fall back to
+	// the download flow past this.
+	const MAX_LAUNCH_URL_LENGTH = 8000;
+
+	// "Run on Neurodesk": run this config on Neurodesk Play (free public JupyterHub).
+	// The hub builds the notebook (it has the compiler + the compiled invocation),
+	// then either:
+	//  - One-click (when a launcher Worker is configured): post the notebook to it;
+	//    it serves the notebook as a git repo and 302s into Play, which clones it.
+	//  - Fallback: download the notebook and open Play for the user to drop it in.
+	// `region` (us/eu/au) forces a Play hub; undefined lets the launcher auto-detect.
+	async function handleOpenNeurodesk(region?: NeurodeskRegion) {
+		try {
+			const notebook = buildNeurodeskNotebook({
+				packageName: pkg.package.name,
+				appName: app,
+				config,
+				pythonCode,
+				neurodeskId: pkg.package.neurodeskId
+			});
+
+			if (NEURODESK_LAUNCHER_URL) {
+				const notebookParam = await compressString(notebook);
+				const url = buildNeurodeskLaunchUrl(NEURODESK_LAUNCHER_URL, notebookParam, region);
+				// The notebook rides in the launch URL, so only take the one-click path
+				// when it fits; an oversized config falls through to the download below.
+				if (url.length <= MAX_LAUNCH_URL_LENGTH) {
+					window.open(url, '_blank', 'noopener,noreferrer');
+					toast.success('Opening Neurodesk Play…');
+					return;
+				}
+			}
+
+			// No launcher (or the config is too big for a launch URL): download instead.
+			downloadText(
+				neurodeskNotebookFilename(pkg.package.name, app),
+				notebook,
+				'application/x-ipynb+json'
+			);
+			const playBase = NEURODESK_REGION_HUBS[region ?? guessNeurodeskRegion()];
+			window.open(playBase, '_blank', 'noopener,noreferrer');
+			toast.success('Notebook downloaded — drop it into Neurodesk Play (opening now) to run.', {
+				duration: 6000
+			});
+		} catch (err) {
+			console.error('Failed to open in Neurodesk Play:', err);
+			toast.error('Could not prepare the Neurodesk notebook');
+		}
+	}
 </script>
 
 {#snippet missingDescriptorCta()}
@@ -490,6 +551,7 @@
 						isMobile={false}
 						onRetry={() => loadApp(pkg.package.name, app)}
 						onShare={handleShare}
+						onOpenNeurodesk={handleOpenNeurodesk}
 					/>
 				</div>
 			</div>
