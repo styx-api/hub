@@ -403,7 +403,8 @@
 	async function handleOpenNeurodesk(region?: NeurodeskRegion) {
 		try {
 			const notebook = buildNeurodeskNotebook({
-				packageName: pkg.package.name,
+				packageName: pkg.package.docs?.title ?? pkg.package.name,
+				packageVersion: pkg.version.name,
 				appName: app,
 				config,
 				pythonCode,
